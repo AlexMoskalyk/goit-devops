@@ -1,0 +1,28 @@
+{{- $repos := .Values.repositories | default (list) -}}
+{{- range $repo := $repos }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ printf "repo-%s" (regexReplaceAll "[^a-z0-9-]" (lower (trimPrefix "ssh://" (trimPrefix "https://" (trimPrefix "http://" $repo.url)))) "-") | trunc 63 | trimSuffix "-" }}
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  url: "{{ $repo.url }}"
+{{- if $repo.username }}
+  username: "{{ $repo.username }}"
+  password: "{{ $repo.password }}"
+{{- end }}
+{{- if $repo.sshPrivateKey }}
+  sshPrivateKey: |
+{{ $repo.sshPrivateKey | nindent 4 }}
+{{- end }}
+{{- if $repo.insecure }}
+  insecure: "true"
+{{- end }}
+{{- if $repo.enableOCI }}
+  enableOCI: "true"
+{{- end }}
+---
+{{- end }}

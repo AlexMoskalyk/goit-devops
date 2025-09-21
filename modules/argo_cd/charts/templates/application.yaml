@@ -1,0 +1,48 @@
+{{ range $i, $app := .Values.applications }}
+{{ if ne $i 0 }}
+---
+{{ end }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $app.name }}
+  namespace: argocd
+spec:
+  project: default
+  {{ if eq $app.kind "git" }}
+  source:
+    repoURL: {{ $app.repoURL | quote }}
+    targetRevision: {{ default "main" $app.targetRevision | quote }}
+    path: {{ $app.chartPath | quote }}
+    helm:
+      {{ if $app.valueOverrides }}
+      parameters:
+        {{ range $k, $v := $app.valueOverrides }}
+        - name: {{ $k | quote }}
+          value: {{ $v | quote }}
+        {{ end }}
+      {{ end }}
+  {{ else if eq $app.kind "helm" }}
+  source:
+    repoURL: {{ $app.repoURL | quote }}
+    chart: {{ $app.chart | quote }}
+    targetRevision: {{ default "" $app.chartVersion | quote }}
+    helm:
+      {{ if $app.valueOverrides }}
+      parameters:
+        {{ range $k, $v := $app.valueOverrides }}
+        - name: {{ $k | quote }}
+          value: {{ $v | quote }}
+        {{ end }}
+      {{ end }}
+  {{ end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.namespace | quote }}
+  syncPolicy:
+    {{ if $app.autoSync }}
+    automated:
+      prune: true
+      selfHeal: true
+    {{ end }}
+{{ end }}
